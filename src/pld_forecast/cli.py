@@ -25,18 +25,15 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--data-dir", type=Path, default=DATA_DIRECTORY)
     collect.add_argument("--verbose", action="store_true")
 
-    commands.add_parser("transform", help="consolida CSVs diários e horários disponíveis")
-    integrate = commands.add_parser("integrate", help="integra bases diária e horária disponíveis")
+    commands.add_parser("transform", help="consolida as fontes da pipeline horária")
+    integrate = commands.add_parser("integrate", help="integra fontes e cria alvos horários")
     integrate.add_argument("--issue-hour", type=int, default=12)
     integrate.add_argument("--days-ahead", type=int, default=1)
     integrate.add_argument("--first-target-day-offset", type=int, default=1)
-    features = commands.add_parser("features", help="cria features diária e horária disponíveis")
+    features = commands.add_parser("features", help="cria as features horárias ex ante")
     features.add_argument(
         "--ons-lag-days", type=int, default=DEFAULT_ONS_HISTORICAL_LAG_DAYS,
     )
-    commands.add_parser("backtest", help="reservado para a etapa de modelagem")
-    commands.add_parser("forecast", help="reservado para a etapa de previsão")
-    commands.add_parser("evaluate", help="reservado para a etapa de avaliação")
     return parser
 
 
@@ -73,15 +70,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "transform":
         from .data.transform import (
-            PROJECT_ROOT, read_balanco, read_balanco_horario,
-            read_carga, read_ear, read_ena, read_pld, read_pld_horario,
+            PROJECT_ROOT,
+            read_balanco_horario,
+            read_ear,
+            read_ena,
+            read_pld_horario,
         )
 
-        read_pld()
-        read_carga()
         read_ear()
         read_ena()
-        read_balanco()
         read_balanco_horario()
         hourly_raw = PROJECT_ROOT / "data" / "raw" / "ccee" / "pld_horario" / "current"
         if any(hourly_raw.glob("*.csv")):
@@ -92,12 +89,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "integrate":
         from .data.integration import (
-            integrate_hourly_datasets, merge_datasets,
-            prepare_multi_horizon_targets, prepare_pld_d1,
+            integrate_hourly_datasets,
+            prepare_multi_horizon_targets,
         )
 
-        integrated = merge_datasets()
-        prepare_pld_d1(integrated)
         hourly_path = DATA_DIRECTORY / "interim" / "pld_horario.parquet"
         if hourly_path.exists():
             integrate_hourly_datasets()
@@ -110,9 +105,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "features":
-        from .features.engine import create_features, create_hourly_features
+        from .features.engine import create_hourly_features
 
-        create_features()
         hourly_targets = DATA_DIRECTORY / "processed" / "pld_horario_alvos.parquet"
         if hourly_targets.exists():
             create_hourly_features(ons_lag_days=args.ons_lag_days)
@@ -120,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
             print("Alvos horários ausentes: features horárias não criadas.")
         return 0
 
-    parser.exit(2, f"pld {args.command}: previsto para a próxima etapa da pesquisa.\n")
+    parser.error(f"comando não implementado: {args.command}")
 
 
 if __name__ == "__main__":

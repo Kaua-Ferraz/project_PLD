@@ -5,99 +5,12 @@ import numpy as np
 
 from ..collectors.validate import parse_pld_hourly_reference
 
-try:
-    from .pipeline import (
-        remove_identical_duplicates,
-        validate_input_dataframe,
-        validate_no_missing_values,
-        validate_unique_keys,
-    )
-except ImportError:
-    from pipeline import (
-        remove_identical_duplicates,
-        validate_input_dataframe,
-        validate_no_missing_values,
-        validate_unique_keys,
-    )
-
-
-def clean_pld(dataframe: pd.DataFrame) -> pd.DataFrame:
-    """Padroniza e valida um arquivo de PLD médio diário.
-
-    Duplicatas idênticas são removidas somente depois da verificação de que
-    não existem preços diferentes para a mesma data e submercado.
-    """
-    df = dataframe.copy()
-
-    colunas_esperadas = {
-        "DIA",
-        "SUBMERCADO",
-        "PLD_MEDIA_DIA",
-    }
-    validate_input_dataframe(df, colunas_esperadas, "PLD")
-
-    df = df.rename(columns={
-        "DIA": "data",
-        "SUBMERCADO": "submercado",
-        "PLD_MEDIA_DIA": "pld_medio_dia",
-    })
-
-    df["submercado"] = (
-        df["submercado"]
-        .astype("string")
-        .str.strip()
-        .str.upper()
-    )
-
-    df["data"] = pd.to_datetime(
-        df["data"],
-        format="%d/%m/%Y",
-        errors="raise"
-    )
-
-    df["pld_medio_dia"] = pd.to_numeric(
-        df["pld_medio_dia"],
-        errors="raise"
-    )
-
-    colunas_finais = [
-        "data",
-        "submercado",
-        "pld_medio_dia",
-    ]
-
-    validate_no_missing_values(df, colunas_finais, "PLD")
-
-    submercados_esperados = {
-        "NORTE",
-        "NORDESTE",
-        "SUDESTE",
-        "SUL",
-    }
-    submercados_encontrados = set(df["submercado"].unique())
-    submercados_desconhecidos = submercados_encontrados - submercados_esperados
-
-    if submercados_desconhecidos:
-        raise ValueError(
-            "Foram encontrados submercados desconhecidos no PLD: "
-            + ", ".join(sorted(submercados_desconhecidos))
-        )
-
-    if (df["pld_medio_dia"] < 0).any():
-        raise ValueError("Foram encontrados valores negativos de PLD!")
-
-    chaves = ["data", "submercado"]
-
-    df = remove_identical_duplicates(
-        dataframe=df,
-        keys=chaves,
-        value_columns=["pld_medio_dia"],
-        dataset_name="PLD",
-    )
-
-    df = df[colunas_finais]
-
-    return df
+from .pipeline import (
+    remove_identical_duplicates,
+    validate_input_dataframe,
+    validate_no_missing_values,
+    validate_unique_keys,
+)
 
 
 def clean_pld_horario(dataframe: pd.DataFrame) -> pd.DataFrame:
@@ -144,94 +57,6 @@ def clean_pld_horario(dataframe: pd.DataFrame) -> pd.DataFrame:
         dataset_name="PLD horário",
     )
     return df[columns]
-
-
-def clean_carga(dataframe: pd.DataFrame) -> pd.DataFrame:
-    """Padroniza e valida os dados diários de carga por subsistema.
-
-    A função confere a correspondência entre código e nome do subsistema e
-    mantém uma única carga positiva por data e submercado.
-    """
-    df = dataframe.copy()
-
-    colunas_esperadas = {
-        "id_subsistema",
-        "nom_subsistema",
-        "din_instante",
-        "val_cargaenergiamwmed",
-    }
-    validate_input_dataframe(df, colunas_esperadas, "carga")
-
-    df = df.rename(columns={
-        "id_subsistema": "submercado",
-        "din_instante": "data",
-        "val_cargaenergiamwmed": "carga_mwmed",
-    })
-
-    df["submercado"] = df["submercado"].astype("string").str.strip()
-    df["nom_subsistema"] = df["nom_subsistema"].astype("string").str.strip()
-
-    df["data"] = pd.to_datetime(
-        df["data"],
-        format="%Y-%m-%d",
-        errors="raise"
-    )
-
-    df["carga_mwmed"] = pd.to_numeric(
-        df["carga_mwmed"],
-        errors="raise"
-    )
-
-    colunas_para_validar = [
-        "data",
-        "submercado",
-        "nom_subsistema",
-        "carga_mwmed",
-    ]
-
-    validate_no_missing_values(df, colunas_para_validar, "carga")
-
-    nomes_originais = {
-        "N": "Norte",
-        "NE": "Nordeste",
-        "S": "Sul",
-        "SE": "Sudeste/Centro-Oeste",
-    }
-
-    nomes_esperados = df["submercado"].map(nomes_originais)
-
-    if nomes_esperados.isna().any():
-        raise ValueError("Foram encontrados subsistemas desconhecidos na carga!")
-
-    if (nomes_esperados != df["nom_subsistema"]).any():
-        raise ValueError(
-            "Existem divergências entre o código e o nome do subsistema na carga!"
-        )
-
-    regioes = {
-        "N": "NORTE",
-        "NE": "NORDESTE",
-        "S": "SUL",
-        "SE": "SUDESTE",
-    }
-
-    df["submercado"] = df["submercado"].map(regioes).astype("string")
-
-    if (df["carga_mwmed"] <= 0).any():
-        raise ValueError("Existem valores de carga menores ou iguais a zero!")
-
-    chaves = ["data", "submercado"]
-
-    df = remove_identical_duplicates(
-        dataframe=df,
-        keys=chaves,
-        value_columns=["carga_mwmed"],
-        dataset_name="carga",
-    )
-
-    df = df[["data", "submercado", "carga_mwmed"]]
-
-    return df
 
 
 def clean_ear(dataframe: pd.DataFrame) -> pd.DataFrame:
@@ -684,32 +509,3 @@ def clean_balanco_horario(dataframe: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def clean_balanco(dataframe: pd.DataFrame) -> pd.DataFrame:
-    """Calcula o balanço diário após validar todas as suas horas."""
-    hourly = clean_balanco_horario(dataframe)
-    hourly["data"] = hourly["instante"].dt.normalize()
-    colunas_numericas = [
-        "geracao_hidraulica_mwmed", "geracao_termica_mwmed",
-        "geracao_eolica_mwmed", "geracao_solar_mwmed",
-        "carga_balanco_mwmed", "intercambio_mwmed",
-    ]
-    df = (
-        hourly.groupby(["data", "submercado"], as_index=False)
-        [colunas_numericas]
-        .mean()
-        .sort_values(["data", "submercado"])
-        .reset_index(drop=True)
-    )
-
-    validate_no_missing_values(
-        df,
-        colunas_numericas,
-        "média diária do balanço",
-    )
-    validate_unique_keys(
-        df,
-        ["data", "submercado"],
-        "balanço diário",
-    )
-
-    return df

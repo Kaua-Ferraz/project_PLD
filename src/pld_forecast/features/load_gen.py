@@ -186,36 +186,13 @@ def add_load_generation_features(
     targets: pd.DataFrame,
     balanco_horario: pd.DataFrame,
     lag_days: int | None = 2,
-    carga_diaria: pd.DataFrame | None = None,
-    balanco_diario: pd.DataFrame | None = None,
-    include_daily_compatibility: bool = False,
 ) -> pd.DataFrame:
     """Anexa carga e geração horárias sem usar a observação da hora-alvo.
 
-    O fluxo principal usa somente o balanço horário. As bases diárias podem ser
-    incluídas explicitamente para análises antigas, mas ficam desativadas por
-    padrão para evitar duas cargas equivalentes no conjunto de features.
+    Carga, gerações e intercâmbio vêm somente do balanço horário, evitando
+    duplicar a mesma carga em granularidade diária.
     """
     result = targets.copy()
-    if include_daily_compatibility:
-        if carga_diaria is None or balanco_diario is None:
-            raise ValueError(
-                "carga_diaria e balanco_diario são obrigatórios no modo compatível"
-            )
-        result = attach_daily_source(
-            result, carga_diaria, ["carga_mwmed"], "carga", lag_days
-        )
-        daily = balanco_diario.rename(columns={
-            column: f"{column}_media_diaria" for column in BALANCE_COLUMNS
-        })
-        result = attach_daily_source(
-            result,
-            daily,
-            [f"{column}_media_diaria" for column in BALANCE_COLUMNS],
-            "balanco_diario",
-            lag_days,
-        )
-
     validate_input_dataframe(
         balanco_horario,
         {"instante", "submercado", *BALANCE_COLUMNS},

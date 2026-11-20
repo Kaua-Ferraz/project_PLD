@@ -3,11 +3,11 @@
 import pandas as pd
 import pytest
 
-from src.pld_forecast.features import engine
-from src.pld_forecast.features.engine import (
+from pld_forecast.features import engine
+from pld_forecast.features.engine import (
     create_hourly_features, summarize_hourly_missing,
 )
-from src.pld_forecast.data.integration import prepare_multi_horizon_targets
+from pld_forecast.data.integration import prepare_multi_horizon_targets
 
 
 def example():
@@ -29,7 +29,6 @@ def example():
         "pld_horario": [5.0, 10.0, 20.0, 30.0, 999.0, 100.0],
     })
     daily = pd.DataFrame({"data": pd.to_datetime(["2026-01-01", "2026-01-02"]), "submercado": ["NORTE"] * 2})
-    carga = daily.assign(carga_mwmed=[50.0, 999.0])
     ear = daily.assign(ear_max_mwmes=[200.0, 200.0], ear_mwmes=[100.0, 90.0], ear_percentual=[50.0, 45.0])
     ena = daily.assign(ena_bruta_mwmed=[30.0, 999.0], ena_bruta_percentual_mlt=[80.0, 999.0], ena_armazenavel_mwmed=[20.0, 999.0], ena_armazenavel_percentual_mlt=[70.0, 999.0])
     balance_columns = {
@@ -42,14 +41,11 @@ def example():
         "submercado": ["NORTE", "NORTE"],
         **{name: [value, value] for name, value in balance_columns.items()},
     })
-    balance_daily = daily.assign(**{name: [value, 999.0] for name, value in balance_columns.items()})
-    return targets, pld, carga, ear, ena, balance, balance_daily
+    return targets, pld, ear, ena, balance
 
 
 def build(*frames):
-    return create_hourly_features(
-        *frames[:5], balanco_horario=frames[5], balanco_diario=frames[6], save=False,
-    )
+    return create_hourly_features(*frames, save=False)
 
 
 def test_features_nao_consultam_horas_futuras_ou_ons_contemporaneo():
@@ -77,18 +73,17 @@ def test_horizonte_errado_e_publicacao_posterior_sao_bloqueados():
     with pytest.raises(ValueError, match=r"issue_time \+ horizon"):
         build(targets, *frames[1:])
 
-    balance = frames[5].copy()
+    balance = frames[4].copy()
     balance["publication_time"] = pd.Timestamp("2026-01-03 13:00")
     with pytest.raises(ValueError, match="publication_time posterior"):
-        build(*frames[:5], balance, frames[6])
+        build(*frames[:4], balance)
 
 
 def test_diagnostico_explicita_lacunas_sem_preencher():
     frames = example()
     result = build(*frames)
     report = summarize_hourly_missing(result, frames[1], {
-        "carga": frames[2], "ear": frames[3], "ena": frames[4],
-        "balanco_horario": frames[5], "balanco_diario": frames[6],
+        "ear": frames[2], "ena": frames[3], "balanco_horario": frames[4],
     })
     assert "indisponivel_na_emissao" in set(report["motivo"])
     assert pd.isna(result.loc[1, "pld_horario_lag_24h"])
@@ -96,16 +91,15 @@ def test_diagnostico_explicita_lacunas_sem_preencher():
 
 def test_snapshot_permitem_selecionar_ultimo_dia_realmente_coletado():
     frames = list(example())
-    for index in (3, 4):
+    for index in (2, 3):
         frames[index] = frames[index].copy()
         frames[index]["collection_time"] = pd.to_datetime([
             "2026-01-03 11:00", "2026-01-03 13:00",
         ])
-    frames[5] = frames[5].copy()
-    frames[5]["collection_time"] = pd.Timestamp("2026-01-03 11:00")
+    frames[4] = frames[4].copy()
+    frames[4]["collection_time"] = pd.Timestamp("2026-01-03 11:00")
     result = create_hourly_features(
-        *frames[:5], balanco_horario=frames[5], balanco_diario=frames[6],
-        ons_lag_days=None, save=False,
+        *frames, ons_lag_days=None, save=False,
     )
     assert result["ear_mwmes_disponivel"].tolist() == [100.0, 100.0]
     assert result["intercambio_mwmed_disponivel_hora_alvo"].tolist() == [-5.0, -5.0]
@@ -114,14 +108,13 @@ def test_snapshot_permitem_selecionar_ultimo_dia_realmente_coletado():
 
 def test_snapshot_sem_publicacao_antes_da_emissao_preserva_nan():
     frames = list(example())
-    for index in (3, 4):
+    for index in (2, 3):
         frames[index] = frames[index].copy()
         frames[index]["collection_time"] = pd.Timestamp("2026-01-03 13:00")
-    frames[5] = frames[5].copy()
-    frames[5]["collection_time"] = pd.Timestamp("2026-01-03 13:00")
+    frames[4] = frames[4].copy()
+    frames[4]["collection_time"] = pd.Timestamp("2026-01-03 13:00")
     result = create_hourly_features(
-        *frames[:5], balanco_horario=frames[5], balanco_diario=frames[6],
-        ons_lag_days=None, save=False,
+        *frames, ons_lag_days=None, save=False,
     )
     assert result["ear_mwmes_disponivel"].isna().all()
     assert result["carga_balanco_mwmed_disponivel_hora_alvo"].isna().all()
@@ -156,8 +149,7 @@ def test_exporta_features_e_diagnostico_sem_apagar_nan(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "PROCESSED_DIRECTORY", tmp_path)
     frames = example()
     result = create_hourly_features(
-        *frames[:5], balanco_horario=frames[5], balanco_diario=frames[6],
-        save=True,
+        *frames, save=True,
     )
     saved = pd.read_parquet(tmp_path / "pld_horario_features.parquet")
     report = pd.read_parquet(tmp_path / "pld_horario_features_diagnostico.parquet")

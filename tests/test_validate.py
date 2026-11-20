@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from src.data.validate import validate_csv, validate_pld_media_diaria
+from pld_forecast.collectors.validate import validate_csv, validate_pld_media_diaria
 
 
 def write(path: Path, content: str, encoding: str = "utf-8") -> Path:

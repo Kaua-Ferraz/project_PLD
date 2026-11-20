@@ -1,8 +1,8 @@
 import pandas as pd
 import pytest
 
-from src.pld_forecast.config import issue_time_for_target
-from src.pld_forecast.data.availability import (
+from pld_forecast.config import issue_time_for_target
+from pld_forecast.data.availability import (
     validate_availability,
     validate_feature_availability,
 )

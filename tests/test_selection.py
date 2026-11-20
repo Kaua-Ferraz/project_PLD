@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from src.data.ccee import get_resource_year, select_resources
+from pld_forecast.collectors.ccee import get_resource_year, select_resources
 
 
 def item(name, format="CSV"):

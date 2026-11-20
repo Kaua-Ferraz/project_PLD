@@ -1,0 +1,275 @@
+{
+  "baseline_version": 1,
+  "created_at": "2026-11-20T13:39:29.963498-03:00",
+  "source_commit": "e4c727d0093307529660ea5634db9c6defd22276",
+  "purpose": "Regression fixture frozen before restructuring and availability-rule changes.",
+  "source_window": {
+    "start": "2024-11-16T00:00:00",
+    "end": "2024-12-02T23:00:00"
+  },
+  "target_window": {
+    "start": "2024-11-26T00:00:00",
+    "end": "2024-12-02T23:00:00"
+  },
+  "scenario": {
+    "issue_hour": 12,
+    "days_ahead": 1,
+    "horizons": [
+      12,
+      35
+    ],
+    "ons_lag_days": 2,
+    "submarkets": [
+      "NORDESTE",
+      "NORTE",
+      "SUDESTE",
+      "SUL"
+    ]
+  },
+  "scientific_context": {
+    "coupled_target_hours": 120,
+    "decoupled_target_hours": 48,
+    "max_spread": 390.65000000000003,
+    "current_lag_24h_missing": 308,
+    "lag_24h_note": "Current behavior only; availability policy will be revised in Stage 2."
+  },
+  "files": {
+    "pld_horario.parquet": {
+      "sha256": "7c2ca6457d060f062dd60a1cdd36a3c2b251cf7665b636bec3f1f940c251b75b",
+      "semantic_fingerprint": "75f4e370b60b946bc7732c167d0646f234ead2142c7f9a17bfc5a21df675ade3",
+      "rows": 1632,
+      "columns": [
+        "instante",
+        "data",
+        "hora",
+        "submercado",
+        "pld_horario"
+      ],
+      "dtypes": {
+        "instante": "datetime64[ns]",
+        "data": "datetime64[ns]",
+        "hora": "int32",
+        "submercado": "string",
+        "pld_horario": "float64"
+      },
+      "null_counts": {},
+      "keys": [
+        "instante",
+        "submercado"
+      ]
+    },
+    "balanco_horario.parquet": {
+      "sha256": "d5b83f6349b41406fa353c2345147f0010630ff3706c889de39180abc17ecd98",
+      "semantic_fingerprint": "4a2e085326133c2ad0e7229d31f6e197c46717fd92ece85b3cdefcadda571b3b",
+      "rows": 1632,
+      "columns": [
+        "instante",
+        "submercado",
+        "geracao_hidraulica_mwmed",
+        "geracao_termica_mwmed",
+        "geracao_eolica_mwmed",
+        "geracao_solar_mwmed",
+        "carga_balanco_mwmed",
+        "intercambio_mwmed"
+      ],
+      "dtypes": {
+        "instante": "datetime64[us]",
+        "submercado": "string",
+        "geracao_hidraulica_mwmed": "float64",
+        "geracao_termica_mwmed": "float64",
+        "geracao_eolica_mwmed": "float64",
+        "geracao_solar_mwmed": "float64",
+        "carga_balanco_mwmed": "float64",
+        "intercambio_mwmed": "float64"
+      },
+      "null_counts": {},
+      "keys": [
+        "instante",
+        "submercado"
+      ]
+    },
+    "ear.parquet": {
+      "sha256": "c12e898db9e7823d69ab68889b439f233a054fbad89be5768f73297de654b165",
+      "semantic_fingerprint": "2ec7821bb243280834910698e9872d27cf0510f4805bff57edf34968f76d7f5a",
+      "rows": 68,
+      "columns": [
+        "data",
+        "submercado",
+        "ear_max_mwmes",
+        "ear_mwmes",
+        "ear_percentual"
+      ],
+      "dtypes": {
+        "data": "datetime64[us]",
+        "submercado": "string",
+        "ear_max_mwmes": "float64",
+        "ear_mwmes": "float64",
+        "ear_percentual": "float64"
+      },
+      "null_counts": {},
+      "keys": [
+        "data",
+        "submercado"
+      ]
+    },
+    "ena.parquet": {
+      "sha256": "17cc8b312a14856a9edb519d6195e0d0bcec26e9a5e12c27354ea334827bcbaa",
+      "semantic_fingerprint": "092b2584b528cdfe363db8c5957e087b412b759ae3c1a15fcb6b5c12de832b0d",
+      "rows": 68,
+      "columns": [
+        "data",
+        "submercado",
+        "ena_bruta_mwmed",
+        "ena_bruta_percentual_mlt",
+        "ena_armazenavel_mwmed",
+        "ena_armazenavel_percentual_mlt"
+      ],
+      "dtypes": {
+        "data": "datetime64[us]",
+        "submercado": "string",
+        "ena_bruta_mwmed": "float64",
+        "ena_bruta_percentual_mlt": "float64",
+        "ena_armazenavel_mwmed": "float64",
+        "ena_armazenavel_percentual_mlt": "float64"
+      },
+      "null_counts": {},
+      "keys": [
+        "data",
+        "submercado"
+      ]
+    },
+    "targets_expected.parquet": {
+      "sha256": "b89b408a712d2463deb3a0636e5d8cbaa9362690ef152cf6ca382f27f2a8f24c",
+      "semantic_fingerprint": "a811878ebb59c2a8293360b8faa8ea0cb42cd72652759543cf279e3dc8084dc4",
+      "rows": 672,
+      "columns": [
+        "issue_time",
+        "target_time",
+        "submercado",
+        "horizon",
+        "target_pld"
+      ],
+      "dtypes": {
+        "issue_time": "datetime64[ns]",
+        "target_time": "datetime64[ns]",
+        "submercado": "str",
+        "horizon": "int64",
+        "target_pld": "float64"
+      },
+      "null_counts": {},
+      "keys": [
+        "issue_time",
+        "target_time",
+        "submercado"
+      ]
+    },
+    "features_expected.parquet": {
+      "sha256": "a258b40ed54db875024212f398a1532cca62eccbcdeaa8f7f56a4d146722e1c8",
+      "semantic_fingerprint": "a90ddcfd8f5c0b3fb3b59b87a9586579e01203eb066e96bf98c30f5f85190e8e",
+      "rows": 672,
+      "columns": [
+        "issue_time",
+        "target_time",
+        "submercado",
+        "horizon",
+        "target_pld",
+        "hora_alvo",
+        "sin_hora_alvo",
+        "cos_hora_alvo",
+        "dia_semana_alvo",
+        "fim_de_semana_alvo",
+        "mes_alvo",
+        "periodo_hidrologico",
+        "pld_horario_ultimo",
+        "pld_horario_ultimo_reference_time",
+        "pld_horario_lag_24h_reference_time",
+        "pld_horario_lag_24h",
+        "pld_horario_lag_48h_reference_time",
+        "pld_horario_lag_48h",
+        "pld_horario_lag_168h_reference_time",
+        "pld_horario_lag_168h",
+        "pld_horario_media_24h",
+        "pld_horario_desvio_24h",
+        "pld_horario_contagem_24h",
+        "pld_horario_janela_24h_reference_time",
+        "pld_horario_media_168h",
+        "pld_horario_desvio_168h",
+        "pld_horario_contagem_168h",
+        "pld_horario_janela_168h_reference_time",
+        "balanco_horario_reference_time",
+        "geracao_hidraulica_mwmed_lag_2d_hora_alvo",
+        "geracao_termica_mwmed_lag_2d_hora_alvo",
+        "geracao_eolica_mwmed_lag_2d_hora_alvo",
+        "geracao_solar_mwmed_lag_2d_hora_alvo",
+        "carga_balanco_mwmed_lag_2d_hora_alvo",
+        "intercambio_mwmed_lag_2d_hora_alvo",
+        "ear_reference_time",
+        "ear_max_mwmes_lag_2d",
+        "ear_mwmes_lag_2d",
+        "ear_percentual_lag_2d",
+        "ena_reference_time",
+        "ena_bruta_mwmed_lag_2d",
+        "ena_bruta_percentual_mlt_lag_2d",
+        "ena_armazenavel_mwmed_lag_2d",
+        "ena_armazenavel_percentual_mlt_lag_2d",
+        "conjunto_temporal"
+      ],
+      "dtypes": {
+        "issue_time": "datetime64[ns]",
+        "target_time": "datetime64[ns]",
+        "submercado": "string",
+        "horizon": "int64",
+        "target_pld": "float64",
+        "hora_alvo": "int32",
+        "sin_hora_alvo": "float64",
+        "cos_hora_alvo": "float64",
+        "dia_semana_alvo": "int32",
+        "fim_de_semana_alvo": "bool",
+        "mes_alvo": "int32",
+        "periodo_hidrologico": "string",
+        "pld_horario_ultimo": "float64",
+        "pld_horario_ultimo_reference_time": "datetime64[ns]",
+        "pld_horario_lag_24h_reference_time": "datetime64[ns]",
+        "pld_horario_lag_24h": "float64",
+        "pld_horario_lag_48h_reference_time": "datetime64[ns]",
+        "pld_horario_lag_48h": "float64",
+        "pld_horario_lag_168h_reference_time": "datetime64[ns]",
+        "pld_horario_lag_168h": "float64",
+        "pld_horario_media_24h": "float64",
+        "pld_horario_desvio_24h": "float64",
+        "pld_horario_contagem_24h": "float64",
+        "pld_horario_janela_24h_reference_time": "datetime64[ns]",
+        "pld_horario_media_168h": "float64",
+        "pld_horario_desvio_168h": "float64",
+        "pld_horario_contagem_168h": "float64",
+        "pld_horario_janela_168h_reference_time": "datetime64[ns]",
+        "balanco_horario_reference_time": "datetime64[ns]",
+        "geracao_hidraulica_mwmed_lag_2d_hora_alvo": "float64",
+        "geracao_termica_mwmed_lag_2d_hora_alvo": "float64",
+        "geracao_eolica_mwmed_lag_2d_hora_alvo": "float64",
+        "geracao_solar_mwmed_lag_2d_hora_alvo": "float64",
+        "carga_balanco_mwmed_lag_2d_hora_alvo": "float64",
+        "intercambio_mwmed_lag_2d_hora_alvo": "float64",
+        "ear_reference_time": "datetime64[ns]",
+        "ear_max_mwmes_lag_2d": "float64",
+        "ear_mwmes_lag_2d": "float64",
+        "ear_percentual_lag_2d": "float64",
+        "ena_reference_time": "datetime64[ns]",
+        "ena_bruta_mwmed_lag_2d": "float64",
+        "ena_bruta_percentual_mlt_lag_2d": "float64",
+        "ena_armazenavel_mwmed_lag_2d": "float64",
+        "ena_armazenavel_percentual_mlt_lag_2d": "float64",
+        "conjunto_temporal": "string"
+      },
+      "null_counts": {
+        "pld_horario_lag_24h_reference_time": 308,
+        "pld_horario_lag_24h": 308
+      },
+      "keys": [
+        "issue_time",
+        "target_time",
+        "submercado"
+      ]
+    }
+  }
+}

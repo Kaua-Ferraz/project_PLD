@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from src.pld_forecast.data.integration import (
+from pld_forecast.data.integration import (
     integrate_hourly_datasets, prepare_multi_horizon_targets,
 )
 
@@ -22,12 +22,12 @@ def example_sources():
     dates = pd.to_datetime(["2026-01-02", "2026-01-03"])
     def daily(column):
         return pd.DataFrame({"data": dates, "submercado": ["NORTE"] * 2, column: [10.0, 20.0]})
-    return pld, balance, daily("carga_mwmed"), daily("ear_mwmes"), daily("ena_bruta_mwmed")
+    return pld, balance, daily("ear_mwmes"), daily("ena_bruta_mwmed")
 
 
 def test_integracao_preserva_pld_e_nao_cria_alvo_ons():
-    pld, balance, carga, ear, ena = example_sources()
-    result = integrate_hourly_datasets(pld, balance, carga, ear, ena, save=False)
+    pld, balance, ear, ena = example_sources()
+    result = integrate_hourly_datasets(pld, balance, ear, ena, save=False)
     assert len(result) == len(pld)
     assert result["instante"].tolist() == pld["instante"].tolist()
     assert result.loc[0, "intercambio_mwmed"] == -5.0
@@ -35,12 +35,10 @@ def test_integracao_preserva_pld_e_nao_cria_alvo_ons():
     assert not (result["instante"] == "2026-01-03").any()
 
 
-def test_integracao_principal_nao_duplica_carga_diaria():
-    pld, balance, _, ear, ena = example_sources()
+def test_integracao_usa_carga_do_balanco_horario():
+    pld, balance, ear, ena = example_sources()
     balance["carga_balanco_mwmed"] = [50.0, 60.0]
-    result = integrate_hourly_datasets(
-        pld, balance, None, ear, ena, save=False
-    )
+    result = integrate_hourly_datasets(pld, balance, ear, ena, save=False)
     assert "carga_mwmed" not in result.columns
     assert "carga_balanco_mwmed" in result.columns
     assert "intercambio_mwmed" in result.columns
@@ -68,10 +66,10 @@ def test_alvos_24h_guardam_lacuna_e_horizontes_exatos():
 
 
 def test_conflito_de_coluna_e_duplicata_de_alvo_falham():
-    pld, balance, carga, ear, ena = example_sources()
+    pld, balance, ear, ena = example_sources()
     balance["pld_horario"] = 1.0
     with pytest.raises(ValueError, match="colunas conflitantes"):
-        integrate_hourly_datasets(pld, balance, carga, ear, ena, save=False)
+        integrate_hourly_datasets(pld, balance, ear, ena, save=False)
     with pytest.raises(ValueError, match="chaves duplicadas"):
         prepare_multi_horizon_targets(pd.concat([pld, pld.iloc[[0]]]), save=False)
 

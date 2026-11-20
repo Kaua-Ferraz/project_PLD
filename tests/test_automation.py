@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from src.pld_forecast.automation import (
+from pld_forecast.automation import (
     CollectionAlreadyRunning,
     CollectionLock,
     audit_missed_runs,

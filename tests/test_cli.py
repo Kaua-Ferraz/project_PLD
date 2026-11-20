@@ -1,13 +1,10 @@
 import pytest
 
-from src.pld_forecast import cli
+from pld_forecast import cli
 
 
 def test_cli_expoe_comandos_e_encaminha_snapshot(tmp_path, monkeypatch):
-    commands = {
-        "collect", "transform", "integrate", "features",
-        "backtest", "forecast", "evaluate",
-    }
+    commands = {"collect", "transform", "integrate", "features"}
     for command in commands:
         assert cli.build_parser().parse_args([command]).command == command
     settings = cli.build_parser().parse_args([
@@ -34,9 +31,3 @@ def test_cli_expoe_comandos_e_encaminha_snapshot(tmp_path, monkeypatch):
     assert status == 0
     assert received[0]["mode"] == "historical"
     assert received[0]["snapshot_dir"].is_dir()
-
-
-def test_comandos_futuros_respondem_sem_executar_modelagem():
-    with pytest.raises(SystemExit) as error:
-        cli.main(["backtest"])
-    assert error.value.code == 2

@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.pld_forecast.collectors.validate import validate_pld_horario
-from src.pld_forecast.data.clean import clean_pld_horario
-from src.pld_forecast.data import transform
+from pld_forecast.collectors.validate import validate_pld_horario
+from pld_forecast.data import transform
+from pld_forecast.data.clean import clean_pld_horario
 
 
 def hourly_frame() -> pd.DataFrame:

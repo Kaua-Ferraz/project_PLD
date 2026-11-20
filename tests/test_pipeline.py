@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.pipeline import (
+from pld_forecast.data.pipeline import (
     process_csv_dataset,
     remove_identical_duplicates,
     sort_dataframe,

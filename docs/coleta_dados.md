@@ -6,7 +6,7 @@ Este documento descreve o componente responsável por coletar recursos CSV dos p
 
 Esta etapa termina nos arquivos brutos de `data/raw/`. O coletor verifica se o
 arquivo recebido é utilizável, mas não o adapta para o modelo e não agrega dados.
-A padronização das colunas, as consolidações diária e horária e a geração dos Parquets
+A padronização das colunas, a consolidação horária e a geração dos Parquets
 são explicadas em [Limpeza e transformação dos dados](limpeza_transformacao.md).
 
 ## Datasets coletados
@@ -35,7 +35,7 @@ o pipeline principal reutiliza `balanco-energia-subsistema` para a carga horári
 
 Assim, `curva-carga` não foi acrescentado à coleta regular e não cria uma
 segunda feature de carga redundante. `carga-energia` continua sendo coletado
-para compatibilidade com o fluxo diário e para diagnósticos históricos. Essa
+como fonte bruta preservada e para diagnósticos históricos. Essa
 decisão deve ser reavaliada se os schemas ou valores das fontes divergirem.
 
 ## Como estudar a implementação
@@ -74,7 +74,9 @@ pld collect historical --portal ons --snapshot
 python -m pytest -q
 ```
 
-O diretório de dados pode ser alterado com `--data-dir`. O primeiro ano da coleta histórica pode ser alterado com `--start-year`. Os comandos antigos `python -m src.update` continuam disponíveis.
+O diretório de dados pode ser alterado com `--data-dir`. O primeiro ano da
+coleta histórica pode ser alterado com `--start-year`. O ponto de entrada
+documentado do projeto é o comando `pld`.
 
 ## Estrutura do coletor
 

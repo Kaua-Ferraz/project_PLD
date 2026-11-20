@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from src.data.ckan import CKANClient
-from src.pld_forecast.collectors import ccee as ccee_collector
-from src.pld_forecast.collectors.snapshots import (
+from pld_forecast.collectors import ccee as ccee_collector
+from pld_forecast.collectors.ckan import CKANClient
+from pld_forecast.collectors.snapshots import (
     create_snapshot_directory,
     record_snapshot,
 )
-from src.pld_forecast.collectors.validate import validate_pld_horario
+from pld_forecast.collectors.validate import validate_pld_horario
 
 
 CSV_A = b"date,value\n2026-01-01,10\n"
@@ -105,7 +105,10 @@ def test_get_resources_propagates_http_error_without_retry(tmp_path):
 def test_retryable_http_error_is_retried(tmp_path, monkeypatch):
     payload = {"success": True, "result": {"resources": [resource()]}}
     session = FakeSession(FakeResponse(status=503), FakeResponse(payload=payload))
-    monkeypatch.setattr("src.data.ckan.time.sleep", lambda _delay: None)
+    monkeypatch.setattr(
+        "pld_forecast.collectors.ckan.time.sleep",
+        lambda _delay: None,
+    )
     assert client(tmp_path, session, max_attempts=2).get_resources() == [resource()]
     assert len(session.calls) == 2
 
