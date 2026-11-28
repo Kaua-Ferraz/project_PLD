@@ -127,9 +127,10 @@ O baseline congelado pode ser validado isoladamente:
 python -m pytest tests\test_baseline_hourly.py -q
 ```
 
-Ele usa recortes históricos versionados, executa as funções reais de produção
-com `save=False` e compara exatamente os resultados com as referências v1.
-Atualizações normais dos portais não alteram esse teste.
+Ele usa recortes históricos versionados, preserva a referência v1, executa as
+funções reais de produção com `save=False` e compara o resultado atual com a
+v2 da disponibilidade do PLD. Atualizações normais dos portais não alteram
+esse teste.
 
 ## Estrutura principal
 
@@ -144,6 +145,7 @@ src/pld_forecast/
 
 tests/
 ├── fixtures/hourly_baseline_v1/
+├── fixtures/hourly_baseline_v2/
 └── test_baseline_hourly.py
 ```
 
@@ -163,10 +165,9 @@ não foi criado um pacote `legacy` permanente.
 
 ## Próximas etapas autorizadas separadamente
 
-1. revisar a disponibilidade do PLD publicado antecipadamente;
-2. consolidar o contrato experimental;
-3. criar releases imutáveis;
-4. somente depois implementar modelos independentes, compartilhados e por
+1. consolidar o contrato experimental;
+2. criar releases imutáveis;
+3. somente depois implementar modelos independentes, compartilhados e por
    Transfer Learning.
 
 Concept Drift, GNNs e treinamento de modelos não fazem parte da etapa atual.

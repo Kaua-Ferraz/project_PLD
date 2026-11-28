@@ -16,8 +16,9 @@ from pld_forecast.data.integration import prepare_multi_horizon_targets
 from pld_forecast.features.engine import create_hourly_features
 
 
-FIXTURE_DIRECTORY = Path(__file__).parent / "fixtures" / "hourly_baseline_v1"
-MANIFEST_PATH = FIXTURE_DIRECTORY / "manifest.json"
+FIXTURES = Path(__file__).parent / "fixtures"
+BASELINE_V1 = FIXTURES / "hourly_baseline_v1"
+BASELINE_V2 = FIXTURES / "hourly_baseline_v2"
 
 
 def _sha256_file(path: Path) -> str:
@@ -40,16 +41,16 @@ def _semantic_fingerprint(dataframe: pd.DataFrame, keys: list[str]) -> str:
     return hashlib.sha256(row_hashes.tobytes()).hexdigest()
 
 
-def _load_manifest() -> dict:
-    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+def _load_manifest(directory: Path) -> dict:
+    return json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
 
 
 def test_fixture_congelada_corresponde_ao_manifesto():
     """Detecta alterações acidentais nos arquivos que formam o baseline v1."""
-    manifest = _load_manifest()
+    manifest = _load_manifest(BASELINE_V1)
 
     for filename, expected in manifest["files"].items():
-        path = FIXTURE_DIRECTORY / filename
+        path = BASELINE_V1 / filename
         dataframe = pd.read_parquet(path)
 
         assert path.exists()
@@ -66,17 +67,33 @@ def test_fixture_congelada_corresponde_ao_manifesto():
         ) == expected["semantic_fingerprint"]
 
 
-def test_pipeline_horaria_reproduz_baseline_v1():
-    """Compara alvos e features atuais com as saídas congeladas da Etapa 0."""
-    pld = pd.read_parquet(FIXTURE_DIRECTORY / "pld_horario.parquet")
-    balanco = pd.read_parquet(FIXTURE_DIRECTORY / "balanco_horario.parquet")
-    ear = pd.read_parquet(FIXTURE_DIRECTORY / "ear.parquet")
-    ena = pd.read_parquet(FIXTURE_DIRECTORY / "ena.parquet")
-    expected_targets = pd.read_parquet(
-        FIXTURE_DIRECTORY / "targets_expected.parquet"
+def test_fixture_v2_corresponde_ao_manifesto():
+    """Protege a saída da nova política sem substituir o baseline v1."""
+    manifest = _load_manifest(BASELINE_V2)
+    expected = manifest["files"]["features_expected.parquet"]
+    path = BASELINE_V2 / "features_expected.parquet"
+    dataframe = pd.read_parquet(path)
+
+    assert manifest["baseline_version"] == 2
+    assert _sha256_file(path) == expected["sha256"]
+    assert len(dataframe) == expected["rows"]
+    assert dataframe.columns.tolist() == expected["columns"]
+    assert {column: str(dtype) for column, dtype in dataframe.dtypes.items()} == (
+        expected["dtypes"]
     )
-    expected_features = pd.read_parquet(
-        FIXTURE_DIRECTORY / "features_expected.parquet"
+    assert _semantic_fingerprint(dataframe, expected["keys"]) == (
+        expected["semantic_fingerprint"]
+    )
+
+
+def _generate_current_features() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Executa as funções de produção sobre as entradas congeladas da v1."""
+    pld = pd.read_parquet(BASELINE_V1 / "pld_horario.parquet")
+    balanco = pd.read_parquet(BASELINE_V1 / "balanco_horario.parquet")
+    ear = pd.read_parquet(BASELINE_V1 / "ear.parquet")
+    ena = pd.read_parquet(BASELINE_V1 / "ena.parquet")
+    expected_targets = pd.read_parquet(
+        BASELINE_V1 / "targets_expected.parquet"
     )
 
     generated_targets = prepare_multi_horizon_targets(pld=pld, save=False)
@@ -104,9 +121,39 @@ def test_pipeline_horaria_reproduz_baseline_v1():
         expected_targets["submercado"].dtype
     )
 
+    return generated_targets, generated_features
+
+
+def test_pipeline_horaria_reproduz_baseline_v2():
+    """Compara a produção atual com a saída congelada após a correção do PLD."""
+    generated_targets, generated_features = _generate_current_features()
+    expected_targets = pd.read_parquet(BASELINE_V1 / "targets_expected.parquet")
+    expected_features = pd.read_parquet(BASELINE_V2 / "features_expected.parquet")
+
     assert_frame_equal(generated_targets, expected_targets, check_exact=True)
     assert_frame_equal(generated_features, expected_features, check_exact=True)
+    assert generated_features["pld_horario_lag_24h"].isna().sum() == 0
 
-    # Este número registra o comportamento anterior à revisão da regra do PLD.
-    # Ele não afirma que os 308 valores estavam realmente indisponíveis.
-    assert generated_features["pld_horario_lag_24h"].isna().sum() == 308
+
+def test_diferenca_v1_v2_fica_restrita_ao_pld_documentado():
+    """Garante que a revisão não alterou calendário, alvos nem dados do ONS."""
+    old = pd.read_parquet(BASELINE_V1 / "features_expected.parquet")
+    new = pd.read_parquet(BASELINE_V2 / "features_expected.parquet")
+    manifest = _load_manifest(BASELINE_V2)["comparison_to_v1"]
+
+    non_pld_columns = [
+        column for column in old.columns if not column.startswith("pld_horario_")
+    ]
+    assert_frame_equal(old[non_pld_columns], new[non_pld_columns], check_exact=True)
+
+    changed = {}
+    for column in old.columns:
+        equal = old[column].eq(new[column]) | (
+            old[column].isna() & new[column].isna()
+        )
+        if not equal.all():
+            changed[column] = int((~equal).sum())
+
+    assert changed == manifest["changed_cells_by_column"]
+    assert old["pld_horario_lag_24h"].isna().sum() == 308
+    assert new["pld_horario_lag_24h"].isna().sum() == 0

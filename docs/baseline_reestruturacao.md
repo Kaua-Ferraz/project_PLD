@@ -119,8 +119,8 @@ arquivo.
    resultados esperados.
 
 O teste registra explicitamente os 308 valores ausentes do lag de 24 horas no
-recorte. Na Etapa 2, o baseline v1 deverá ser preservado e uma versão v2 deverá
-documentar separadamente a mudança intencional de disponibilidade.
+recorte. A correção intencional da disponibilidade foi registrada separadamente
+na v2; todos os arquivos e hashes da v1 foram preservados.
 
 Comando isolado:
 
@@ -128,7 +128,7 @@ Comando isolado:
 python -m pytest tests/test_baseline_hourly.py -q
 ```
 
-Resultado inicial:
+Resultado inicial da v1:
 
 ```text
 2 passed
@@ -139,6 +139,29 @@ para 85 testes. A validação final, novamente dividida nos mesmos grupos,
 resultou em **84 aprovados e a mesma falha preexistente** na comparação entre
 os CSVs atualizados e o Parquet diário desatualizado do balanço. Os dois testes
 do baseline passaram; nenhuma nova falha foi introduzida.
+
+## Baseline v2 da disponibilidade do PLD
+
+`tests/fixtures/hourly_baseline_v2/` reutiliza as entradas congeladas da v1 e
+armazena a nova saída esperada. Isso evita confundir uma mudança deliberada na
+regra do PLD com atualizações normais dos portais.
+
+| Artefato v2 | Linhas | SHA-256 | Fingerprint semântico |
+| --- | ---: | --- | --- |
+| `features_expected.parquet` | 672 | `a96e0a0203169360335579f5f868b8bc034fa58ca3c95b3c358ac912a4a93d1e` | `ac8916df178d356e48049f19afaa320082cd16e57250761b9f774820570bde08` |
+
+Diferenças exatas em relação à v1:
+
+- 308 valores e 308 referências de `pld_horario_lag_24h` foram recuperados;
+- 312 valores de `pld_horario_ultimo` mudaram;
+- as 672 referências de `pld_horario_ultimo` passaram da última hora anterior
+  à emissão para a última hora de vigência que já deveria estar publicada;
+- as 29 colunas não relacionadas ao PLD permaneceram idênticas;
+- nenhuma ausência nova foi criada.
+
+O arquivo v2 tem **zero** ausências no lag de 24h. A suíte de regressão agora
+preserva a v1, reproduz a v2 com as funções de produção e compara a diferença
+entre ambas com as contagens registradas no manifesto.
 
 ## Limites deste baseline
 

@@ -42,10 +42,11 @@ São informações conhecidas antes da emissão.
 - média, desvio e contagem em janelas de 24h e 168h;
 - referências temporais usadas em cada consulta.
 
-A regra atual do lag de 24 horas faz parte do baseline v1. Ela ainda trata
-`reference_time > issue_time` de maneira conservadora quando não há metadado
-individual. Isso não será corrigido na Etapa 1. A Etapa 2 distinguirá hora de
-vigência e hora de publicação da CCEE.
+A Etapa 2 passou a distinguir hora de vigência e hora de publicação do PLD.
+Quando existe, `publication_time` é a evidência prioritária. Depois vêm um
+snapshot coletado até a emissão, a hipótese histórica do limite de 20h de D-1
+e, por fim, o estado desconhecido. O lag continua sendo
+`target_time - 24h`; somente sua validação de disponibilidade foi corrigida.
 
 ### Operação horária
 
@@ -67,7 +68,8 @@ pipeline para evitar redundância.
 percentuais.
 
 Na ausência de evidência histórica de publicação, as fontes verificadas do ONS
-usam a hipótese conservadora D-2. Essa regra permanece inalterada até a Etapa 2.
+usam a hipótese conservadora D-2. Essa regra permaneceu inalterada nesta
+subetapa da Etapa 2.
 
 ## Ausências
 
@@ -120,14 +122,39 @@ create_hourly_features(...)
 ```
 
 As saídas são comparadas com igualdade exata aos Parquets esperados. O baseline
-registra 308 ausências atuais no lag de 24 horas, sem afirmar que essa regra é
-cientificamente correta.
+registra 308 ausências no lag de 24 horas, sem afirmar que essa regra era
+cientificamente correta. Ele foi preservado sem alterações.
+
+## Baseline v2 — disponibilidade do PLD
+
+O baseline v2 usa exatamente as mesmas entradas congeladas e os mesmos 672
+alvos da v1. Somente a saída de features foi congelada novamente após a
+correção. A comparação exata encontrou:
+
+| Coluna | Células diferentes entre v1 e v2 |
+| --- | ---: |
+| `pld_horario_ultimo` | 312 |
+| `pld_horario_ultimo_reference_time` | 672 |
+| `pld_horario_lag_24h` | 308 |
+| `pld_horario_lag_24h_reference_time` | 308 |
+
+As ausências de `pld_horario_lag_24h` caíram de **308 para 0**. As 29 colunas
+que não começam por `pld_horario_` permaneceram exatamente iguais, incluindo
+alvo, calendário, balanço, EAR, ENA e divisão temporal. Lags de 48h e 168h e
+estatísticas móveis do PLD também não mudaram.
+
+Fingerprint semântico das features:
+
+- v1: `a90ddcfd8f5c0b3fb3b59b87a9586579e01203eb066e96bf98c30f5f85190e8e`;
+- v2: `ac8916df178d356e48049f19afaa320082cd16e57250761b9f774820570bde08`.
 
 ## Limitação de revisão histórica
 
 Os Parquets históricos consolidados não reconstroem todas as versões que
-existiam em cada emissão passada. A hipótese D-2 reduz risco de vazamento em
-fontes verificadas, mas não elimina viés de revisão.
+existiam em cada emissão passada. A hipótese D-2 reduz risco de vazamento nas
+fontes verificadas do ONS, mas não elimina viés de revisão. Para o PLD, o corte
+das 20h informa quando o preço deveria estar disponível, mas o valor
+consolidado atual ainda pode incorporar revisão posterior à emissão original.
 
 A coleta prospectiva com snapshots permitirá avaliar disponibilidade real para
 as novas datas. Uma coleta posterior ao issue time não comprova disponibilidade

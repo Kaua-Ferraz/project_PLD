@@ -7,6 +7,7 @@ from pld_forecast.features import engine
 from pld_forecast.features.engine import (
     create_hourly_features, summarize_hourly_missing,
 )
+from pld_forecast.features.price import pld_available_at
 from pld_forecast.data.integration import prepare_multi_horizon_targets
 
 
@@ -22,11 +23,12 @@ def example():
     instants = pd.to_datetime([
         "2025-12-27 00:00", "2026-01-02 00:00",
         "2026-01-03 00:00", "2026-01-03 11:00",
-        "2026-01-03 13:00", "2026-01-04 00:00",
+        "2026-01-03 13:00", "2026-01-03 23:00",
+        "2026-01-04 00:00", "2026-01-04 23:00",
     ])
     pld = pd.DataFrame({
         "instante": instants, "submercado": ["NORTE"] * len(instants),
-        "pld_horario": [5.0, 10.0, 20.0, 30.0, 999.0, 100.0],
+        "pld_horario": [5.0, 10.0, 20.0, 30.0, 40.0, 77.0, 100.0, 120.0],
     })
     daily = pd.DataFrame({"data": pd.to_datetime(["2026-01-01", "2026-01-02"]), "submercado": ["NORTE"] * 2})
     ear = daily.assign(ear_max_mwmes=[200.0, 200.0], ear_mwmes=[100.0, 90.0], ear_percentual=[50.0, 45.0])
@@ -51,17 +53,20 @@ def build(*frames):
 def test_features_nao_consultam_horas_futuras_ou_ons_contemporaneo():
     result = build(*example())
     assert len(result) == 2
-    assert result["pld_horario_ultimo"].tolist() == [30.0, 30.0]
+    assert result["pld_horario_ultimo"].tolist() == [77.0, 77.0]
     assert (result["pld_horario_media_24h"] < 100).all()
     assert result["ear_mwmes_lag_2d"].tolist() == [100.0, 100.0]
     assert result["carga_balanco_mwmed_lag_2d_hora_alvo"].tolist() == [50.0, 50.0]
     assert result["intercambio_mwmed_lag_2d_hora_alvo"].tolist() == [-5.0, -5.0]
     assert result.loc[0, "pld_horario_lag_24h"] == 20.0
-    assert pd.isna(result.loc[1, "pld_horario_lag_24h"])
+    assert result.loc[1, "pld_horario_lag_24h"] == 77.0
     assert "carga_mwmed_lag_2d" not in result.columns
     assert not any("media_diaria" in column for column in result.columns)
-    for name in result.filter(regex="_reference_time$"):
+    for name in result.filter(regex="^(?!pld_horario_).*_reference_time$"):
         assert (result[name].isna() | (result[name] <= result["issue_time"])).all(), name
+    assert (
+        result["pld_horario_ultimo_reference_time"] != result["target_time"]
+    ).all()
     assert result["conjunto_temporal"].tolist() == ["teste", "teste"]
     assert result["hora_alvo"].tolist() == [0, 23]
 
@@ -86,7 +91,7 @@ def test_diagnostico_explicita_lacunas_sem_preencher():
         "ear": frames[2], "ena": frames[3], "balanco_horario": frames[4],
     })
     assert "indisponivel_na_emissao" in set(report["motivo"])
-    assert pd.isna(result.loc[1, "pld_horario_lag_24h"])
+    assert result.loc[1, "pld_horario_lag_24h"] == 77.0
 
 
 def test_snapshot_permitem_selecionar_ultimo_dia_realmente_coletado():
@@ -120,17 +125,14 @@ def test_snapshot_sem_publicacao_antes_da_emissao_preserva_nan():
     assert result["carga_balanco_mwmed_disponivel_hora_alvo"].isna().all()
 
 
-def test_pld_futuro_so_e_usado_com_publicacao_comprovada():
+def test_pld_com_vigencia_futura_pode_ter_publicacao_comprovada():
     frames = list(example())
     pld = frames[1].copy()
     pld["publication_time"] = pd.NaT
-    published = pd.DataFrame({
-        "instante": [pd.Timestamp("2026-01-03 23:00")],
-        "submercado": ["NORTE"],
-        "pld_horario": [77.0],
-        "publication_time": [pd.Timestamp("2026-01-03 11:00")],
-    })
-    frames[1] = pd.concat([pld, published], ignore_index=True)
+    pld.loc[pld["instante"] == pd.Timestamp("2026-01-03 23:00"), "publication_time"] = (
+        pd.Timestamp("2026-01-03 11:00")
+    )
+    frames[1] = pld
 
     result = build(*frames)
 
@@ -145,6 +147,51 @@ def test_pld_futuro_so_e_usado_com_publicacao_comprovada():
     )
 
 
+def test_hierarquia_de_disponibilidade_do_pld():
+    issue = pd.Timestamp("2026-01-03 12:00")
+    prices = pd.DataFrame({
+        "instante": pd.to_datetime([
+            "2026-01-03 23:00",  # publicação real antes da emissão
+            "2026-01-03 22:00",  # publicação real depois da emissão
+            "2026-01-04 00:00",  # snapshot válido, apesar da vigência futura
+            "2026-01-03 21:00",  # hipótese histórica de 20h em D-1
+            "2026-01-03 20:00",  # disponibilidade desconhecida sem hipótese
+        ]),
+        "publication_time": pd.to_datetime([
+            "2026-01-03 11:00", "2026-01-03 13:00", None, None, None,
+        ]),
+        "collection_time": pd.to_datetime([
+            None, "2026-01-03 10:00", "2026-01-03 11:30", None, None,
+        ]),
+    })
+
+    available = pld_available_at(prices.iloc[:4], issue)
+    unknown = pld_available_at(
+        prices.iloc[[4]], issue, assume_regulatory_deadline=False,
+    )
+
+    assert available.tolist() == [True, False, True, True]
+    assert unknown.tolist() == [False]
+
+
+def test_pld_do_proprio_periodo_alvo_nao_entra_nas_features():
+    frames = list(example())
+    pld = frames[1].copy()
+    pld["publication_time"] = pd.NaT
+    target_instants = pld["instante"].isin(frames[0]["target_time"])
+    pld.loc[target_instants, "publication_time"] = pd.Timestamp("2026-01-03 11:00")
+    frames[1] = pld
+
+    result = build(*frames)
+
+    assert (
+        result["pld_horario_ultimo_reference_time"] != result["target_time"]
+    ).all()
+    for hours in (24, 48, 168):
+        reference = f"pld_horario_lag_{hours}h_reference_time"
+        assert (result[reference].isna() | (result[reference] != result["target_time"])).all()
+
+
 def test_exporta_features_e_diagnostico_sem_apagar_nan(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "PROCESSED_DIRECTORY", tmp_path)
     frames = example()
@@ -154,7 +201,7 @@ def test_exporta_features_e_diagnostico_sem_apagar_nan(tmp_path, monkeypatch):
     saved = pd.read_parquet(tmp_path / "pld_horario_features.parquet")
     report = pd.read_parquet(tmp_path / "pld_horario_features_diagnostico.parquet")
     pd.testing.assert_frame_equal(result, saved)
-    assert pd.isna(saved.loc[1, "pld_horario_lag_24h"])
+    assert saved.loc[1, "pld_horario_lag_24h"] == 77.0
     assert "indisponivel_na_emissao" in set(report["motivo"])
 
 

@@ -37,6 +37,7 @@ def create_hourly_features(
     balanco_horario: pd.DataFrame | None = None,
     ons_lag_days: int | None = DEFAULT_ONS_HISTORICAL_LAG_DAYS,
     save: bool = True,
+    assume_pld_publication_deadline: bool = True,
 ) -> pd.DataFrame:
     """Cria features horárias ex ante a partir dos Parquets consolidados.
 
@@ -74,7 +75,11 @@ def create_hourly_features(
         raise ValueError("target_time deve ser issue_time + horizon horas")
 
     result = add_target_calendar(targets)
-    result = add_price_features(result, sources["pld"])
+    result = add_price_features(
+        result,
+        sources["pld"],
+        assume_regulatory_deadline=assume_pld_publication_deadline,
+    )
     result = add_load_generation_features(
         result,
         sources["balanco_horario"],
@@ -95,6 +100,12 @@ def create_hourly_features(
     if len(result) != len(targets):
         raise ValueError("Features alteraram a quantidade de alvos")
     for column in [name for name in result if name.endswith("_reference_time")]:
+        # As referências futuras do PLD são esperadas quando o preço já foi
+        # publicado. "add_price_features" aplica a hierarquia específica da
+        # CCEE e também bloqueia o próprio target_time. As regras genéricas
+        # abaixo continuam protegendo integralmente as observações do ONS.
+        if column.startswith("pld_horario_"):
+            continue
         future_reference = result[column].notna() & (
             result[column] > result["issue_time"]
         )
