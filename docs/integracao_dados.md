@@ -9,6 +9,16 @@ Execute:
 pld integrate
 ```
 
+Esse comando sempre gera `pld_horario_alvos.parquet`. Para gerar também o
+integrado contemporâneo de diagnóstico, execute:
+
+```powershell
+pld integrate --diagnostics
+```
+
+Sem `--diagnostics`, o arquivo integrado não é atualizado. Se ele já existir,
+pode representar uma execução anterior; a CLI avisa isso explicitamente.
+
 ## Artefato integrado de diagnóstico
 
 `integrate_hourly_datasets()` usa o PLD como tabela principal e anexa:
@@ -21,7 +31,7 @@ A junção é à esquerda, portanto nenhuma linha de PLD é criada ou removida.
 Antes de cada merge são validadas chaves, tipos, duplicatas e conflitos de
 nomes.
 
-A saída é:
+A saída opcional é:
 
 ```text
 data/processed/pld_horario_integrado.parquet

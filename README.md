@@ -88,11 +88,13 @@ horária e dias ausentes. Nenhum valor suspeito é corrigido silenciosamente.
 pld integrate
 ```
 
-Cria:
-
-- `data/processed/pld_horario_integrado.parquet`, usado para diagnóstico;
-- `data/processed/pld_horario_alvos.parquet`, com
+Cria `data/processed/pld_horario_alvos.parquet`, com
   `issue_time`, `target_time`, `submercado`, `horizon` e `target_pld`.
+
+Para atualizar também `data/processed/pld_horario_integrado.parquet`, usado
+somente para diagnóstico, execute `pld integrate --diagnostics`. Sem essa opção,
+o comando avisa que o integrado não foi atualizado; um arquivo preexistente
+pode corresponder a uma execução anterior.
 
 O integrado contemporâneo não é usado diretamente como matriz de treinamento.
 As features consultam novamente cada fonte pelas regras de disponibilidade.
@@ -106,10 +108,10 @@ científico inicial permanece restrito a D+1.
 pld features
 ```
 
-Cria:
-
-- `data/processed/pld_horario_features.parquet`;
-- `data/processed/pld_horario_features_diagnostico.parquet`.
+Cria `data/processed/pld_horario_features.parquet`.
+Para atualizar também `data/processed/pld_horario_features_diagnostico.parquet`,
+execute `pld features --diagnostics`. Sem a opção, a CLI avisa que um relatório
+existente pode estar desatualizado; ele não é removido.
 
 As features incluem calendário, histórico do PLD, carga, gerações,
 intercâmbio, EAR e ENA. Colunas `_reference_time` permitem auditar a origem

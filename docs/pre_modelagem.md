@@ -78,8 +78,12 @@ A engenharia de features:
 - não executa `fillna(0)`;
 - não interpola;
 - não remove linhas;
-- classifica causas no arquivo
-  `pld_horario_features_diagnostico.parquet`.
+- pode classificar causas no arquivo
+  `pld_horario_features_diagnostico.parquet` com
+  `pld features --diagnostics`.
+
+Sem `--diagnostics`, somente as features são atualizadas. Um relatório antigo
+permanece no disco e pode estar desatualizado; a CLI informa isso.
 
 Entre os motivos estão:
 

@@ -195,13 +195,25 @@ def test_pld_do_proprio_periodo_alvo_nao_entra_nas_features():
 def test_exporta_features_e_diagnostico_sem_apagar_nan(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "PROCESSED_DIRECTORY", tmp_path)
     frames = example()
+    report_path = tmp_path / "pld_horario_features_diagnostico.parquet"
+    previous = pd.DataFrame({"coluna": ["anterior"], "motivo": ["antigo"], "registros": [1]})
+    previous.to_parquet(report_path, index=False)
+
     result = create_hourly_features(
         *frames, save=True,
     )
     saved = pd.read_parquet(tmp_path / "pld_horario_features.parquet")
-    report = pd.read_parquet(tmp_path / "pld_horario_features_diagnostico.parquet")
     pd.testing.assert_frame_equal(result, saved)
+    pd.testing.assert_frame_equal(pd.read_parquet(report_path), previous)
     assert saved.loc[1, "pld_horario_lag_24h"] == 77.0
+
+    with_diagnostics = create_hourly_features(*frames, save=True, diagnostics=True)
+    pd.testing.assert_frame_equal(with_diagnostics, result, check_exact=True)
+    report = pd.read_parquet(report_path)
+    expected = summarize_hourly_missing(result, frames[1], {
+        "ear": frames[2], "ena": frames[3], "balanco_horario": frames[4],
+    })
+    pd.testing.assert_frame_equal(report, expected, check_exact=True)
     assert "indisponivel_na_emissao" in set(report["motivo"])
 
 

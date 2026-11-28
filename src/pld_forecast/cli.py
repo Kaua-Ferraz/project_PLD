@@ -26,14 +26,16 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--verbose", action="store_true")
 
     commands.add_parser("transform", help="consolida as fontes da pipeline horária")
-    integrate = commands.add_parser("integrate", help="integra fontes e cria alvos horários")
+    integrate = commands.add_parser("integrate", help="cria alvos horários; integração contemporânea opcional")
     integrate.add_argument("--issue-hour", type=int, default=12)
     integrate.add_argument("--days-ahead", type=int, default=1)
     integrate.add_argument("--first-target-day-offset", type=int, default=1)
+    integrate.add_argument("--diagnostics", action="store_true", help="atualiza o Parquet integrado para diagnóstico")
     features = commands.add_parser("features", help="cria as features horárias ex ante")
     features.add_argument(
         "--ons-lag-days", type=int, default=DEFAULT_ONS_HISTORICAL_LAG_DAYS,
     )
+    features.add_argument("--diagnostics", action="store_true", help="atualiza o relatório de ausências")
     return parser
 
 
@@ -95,13 +97,24 @@ def main(argv: list[str] | None = None) -> int:
 
         hourly_path = DATA_DIRECTORY / "interim" / "pld_horario.parquet"
         if hourly_path.exists():
-            integrate_hourly_datasets()
+            if args.diagnostics:
+                integrate_hourly_datasets()
+            else:
+                print(
+                    "Diagnóstico não executado: "
+                    "pld_horario_integrado.parquet não foi atualizado; "
+                    "um arquivo existente pode ser de uma execução anterior."
+                )
             prepare_multi_horizon_targets(
                 issue_hour=args.issue_hour, days_ahead=args.days_ahead,
                 first_target_day_offset=args.first_target_day_offset,
             )
         else:
             print("PLD horário ausente: integração horária não executada.")
+            print(
+                "pld_horario_integrado.parquet não foi atualizado; "
+                "um arquivo existente pode ser de uma execução anterior."
+            )
         return 0
 
     if args.command == "features":
@@ -109,9 +122,18 @@ def main(argv: list[str] | None = None) -> int:
 
         hourly_targets = DATA_DIRECTORY / "processed" / "pld_horario_alvos.parquet"
         if hourly_targets.exists():
-            create_hourly_features(ons_lag_days=args.ons_lag_days)
+            create_hourly_features(
+                ons_lag_days=args.ons_lag_days,
+                diagnostics=args.diagnostics,
+            )
         else:
             print("Alvos horários ausentes: features horárias não criadas.")
+        if not args.diagnostics or not hourly_targets.exists():
+            print(
+                "Relatório de ausências não atualizado: "
+                "pld_horario_features_diagnostico.parquet existente "
+                "pode estar desatualizado."
+            )
         return 0
 
     parser.error(f"comando não implementado: {args.command}")

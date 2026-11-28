@@ -38,6 +38,7 @@ def create_hourly_features(
     ons_lag_days: int | None = DEFAULT_ONS_HISTORICAL_LAG_DAYS,
     save: bool = True,
     assume_pld_publication_deadline: bool = True,
+    diagnostics: bool = False,
 ) -> pd.DataFrame:
     """Cria features horárias ex ante a partir dos Parquets consolidados.
 
@@ -131,16 +132,17 @@ def create_hourly_features(
     if save:
         destination = PROCESSED_DIRECTORY / "pld_horario_features.parquet"
         save_parquet(result, destination)
-        diagnostic_sources = {
-            name: sources[name]
-            for name in ("ear", "ena", "balanco_horario")
-        }
-        report = summarize_hourly_missing(
-            result, sources["pld"], diagnostic_sources
-        )
-        save_parquet(
-            report, PROCESSED_DIRECTORY / "pld_horario_features_diagnostico.parquet"
-        )
+        if diagnostics:
+            diagnostic_sources = {
+                name: sources[name]
+                for name in ("ear", "ena", "balanco_horario")
+            }
+            report = summarize_hourly_missing(
+                result, sources["pld"], diagnostic_sources
+            )
+            save_parquet(
+                report, PROCESSED_DIRECTORY / "pld_horario_features_diagnostico.parquet"
+            )
         print("Features horárias salvas em:", destination)
     return result
 
